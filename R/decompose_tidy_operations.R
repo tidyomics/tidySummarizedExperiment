@@ -24,28 +24,23 @@
 #'
 #' @keywords internal
 #' @noRd
-.dplyr_dot_args <- function(operation) {
-  switch(
-    operation,
-    mutate = c(".by", ".keep", ".before", ".after"),
-    filter = c(".by", ".preserve"),
-    summarise = c(".by", ".groups"),
-    summarize = c(".by", ".groups"),
-    slice = c(".by", ".preserve"),
-    c(".by", ".preserve", ".keep", ".before", ".after", ".groups")
-  )
-}
-
 is_composed <- function(operation, ...) {
   
-  # Capture the expressions and exclude known dot-prefixed dplyr arguments
+  # Capture the expressions
   dots <- rlang::enquos(...)
-  dot_names <- names(dots)
-  if (!is.null(dot_names)) {
-    dots <- dots[!(dot_names %in% .dplyr_dot_args(operation))]
+  
+  # If no expressions, not composed
+  if (length(dots) == 0) {
+    return(FALSE)
   }
   
-  length(dots) > 1L
+  # If only one expression, not composed
+  if (length(dots) == 1) {
+    return(FALSE)
+  }
+  
+  # Multiple expressions - composed
+  return(TRUE)
 }
 
 #' Function factory for substitute-based query decomposition
@@ -122,11 +117,10 @@ decompose_tidy_operation <- function(fx_name, ...) {
   additional_args <- list()
   main_expressions <- list()
   
-  known_dot_args <- .dplyr_dot_args(fx_name)
   for (i in seq_along(dots)) {
     name <- dot_names[i]
-    if (!is.null(name) && name %in% known_dot_args) {
-      # Additional dplyr argument (e.g. .by, .preserve, .keep)
+    if (!is.null(name) && name %in% c(".preserve", ".groups", ".by")) {
+      # Additional dplyr argument
       additional_args[[name]] <- dots[[i]]
     } else {
       # Main expression to decompose

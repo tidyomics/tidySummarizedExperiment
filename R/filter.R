@@ -63,55 +63,45 @@ analyze_query_scope_filter <- function(se, ...) {
 #' 
 #' Wickham, H., François, R., Henry, L., Müller, K., Vaughan, D. (2023). dplyr: A Grammar of Data Manipulation. R package version 2.1.4, https://CRAN.R-project.org/package=dplyr
 #' @export
-filter.SummarizedExperiment <- function(.data, ..., .preserve=FALSE) {
+filter.SummarizedExperiment <- function(.data, ..., .by = NULL, .preserve=FALSE) {
+    .by_quo <- rlang::enquo(.by)
+    has_by <- !rlang::quo_is_null(.by_quo)
+
     # Deprecation of special column names
     .cols <- enquos(..., .ignore_empty="all") %>% 
         map(~ quo_name(.x)) %>% unlist()
+    if (has_by) {
+        .cols <- c(.cols, quo_name(.by_quo))
+    }
     if (is_sample_feature_deprecated_used(.data, .cols)) {
         .data <- ping_old_special_column_into_metadata(.data)
     }
 
-    dot_names <- names(enquos(...))
-    has_dot_args <- !is.null(dot_names) && any(dot_names %in% .dplyr_dot_args("filter"))
-
-    # Decompose composed queries (multiple predicates without dot-prefixed dplyr args)
-    if (!has_dot_args && is_composed("filter", ...)) {
+    # Decompose composed queries (multiple predicates without .by)
+    if (!has_by && is_composed("filter", ...)) {
         return(decompose_tidy_operation("filter", ..., .preserve = .preserve)(.data))
-    }
-
-    if (has_dot_args) {
-        new_meta <- .data |>
-            as_tibble(skip_GRanges=TRUE) |>
-            dplyr::filter(..., .preserve=.preserve)
-
-        if (!is_rectangular(new_meta, .data)) {
-            tidy_message(paste0(
-                "The resulting data frame is not rectangular ",
-                "(all genes for all samples), a tibble is returned ",
-                "for independent data analysis."
-            ))
-            return(new_meta)
-        } else {
-            return(.data[
-                unique(pull(new_meta, !!f_(.data)$symbol)),
-                unique(pull(new_meta, !!s_(.data)$symbol))
-            ])
-        }
     }
 
     # Analyze scope and dispatch
     scope_report <- analyze_query_scope_filter(.data, ...)
     scope <- scope_report$scope
+    by_scope <- if (has_by) .by_scope(.data, .by_quo) else NULL
 
     result <-
-    if (scope == "coldata_only") modify_samples(.data, "filter", ..., .preserve = .preserve)
-    else if (scope == "rowdata_only") modify_features(.data, "filter", ..., .preserve = .preserve)
-    else if (scope == "mixed") modify_se_plyxp(.data, "filter", scope_report, ..., .preserve = .preserve)
+    if (!has_by && scope == "coldata_only") modify_samples(.data, "filter", ..., .preserve = .preserve)
+    else if (!has_by && scope == "rowdata_only") modify_features(.data, "filter", ..., .preserve = .preserve)
+    else if (!has_by && scope == "mixed") modify_se_plyxp(.data, "filter", scope_report, ..., .preserve = .preserve)
+    else if (has_by && scope == "coldata_only" && by_scope == "coldata_only") {
+        modify_samples(.data, "filter", ..., .by = {{ .by }}, .preserve = .preserve)
+    }
+    else if (has_by && scope == "rowdata_only" && by_scope == "rowdata_only") {
+        modify_features(.data, "filter", ..., .by = {{ .by }}, .preserve = .preserve)
+    }
     else {
         # Fallback: perform via tibble and map back if rectangular
         new_meta <- .data |>
             as_tibble(skip_GRanges=TRUE) |>
-            dplyr::filter(..., .preserve=.preserve)
+            dplyr::filter(..., .by = {{ .by }}, .preserve=.preserve)
 
         if (!is_rectangular(new_meta, .data)) {
             tidy_message(paste0(

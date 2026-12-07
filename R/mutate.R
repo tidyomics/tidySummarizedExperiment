@@ -140,31 +140,33 @@ analyze_query_scope_mutate <- function(se, ...) {
 #' Wickham, H., François, R., Henry, L., Müller, K., Vaughan, D. (2023). dplyr: A Grammar of Data Manipulation. R package version 2.1.4, https://CRAN.R-project.org/package=dplyr
 #' @importFrom purrr map
 #' @export
-mutate.SummarizedExperiment <- function(.data, ...) {
+mutate.SummarizedExperiment <- function(.data, ..., .by = NULL) {
 
-        dot_names <- names(enquos(...))
-        has_dot_args <- !is.null(dot_names) && any(dot_names %in% .dplyr_dot_args("mutate"))
+        .by_quo <- rlang::enquo(.by)
+        has_by <- !rlang::quo_is_null(.by_quo)
 
-        # Check if query is composed (multiple expressions without dot-prefixed dplyr args)
-        if (!has_dot_args && is_composed("mutate", ...)) {
+        # Check if query is composed (multiple expressions without .by)
+        if (!has_by && is_composed("mutate", ...)) {
             return(decompose_tidy_operation("mutate", ...)(.data))
-        }
-
-        if (has_dot_args) {
-            result <- mutate_via_tibble(.data, ...)
-            return(result)
         }
 
         # Check for scope and dispatch elegantly
         scope_report <- analyze_query_scope_mutate(.data, ...)
         scope <- scope_report$scope
+        by_scope <- if (has_by) .by_scope(.data, .by_quo) else NULL
 
         result <-
-        if(scope == "coldata_only") modify_samples(.data, "mutate", ...)
-        else if(scope == "rowdata_only") modify_features(.data, "mutate", ...)
-        else if(scope == "assay_only") mutate_assay(.data, ...)
-        else if(scope == "mixed") modify_se_plyxp(.data, "mutate", scope_report, ...)
-        else mutate_via_tibble(.data, ...)
+        if (!has_by && scope == "coldata_only") modify_samples(.data, "mutate", ...)
+        else if (!has_by && scope == "rowdata_only") modify_features(.data, "mutate", ...)
+        else if (!has_by && scope == "assay_only") mutate_assay(.data, ...)
+        else if (!has_by && scope == "mixed") modify_se_plyxp(.data, "mutate", scope_report, ...)
+        else if (has_by && scope == "coldata_only" && by_scope == "coldata_only") {
+            modify_samples(.data, "mutate", ..., .by = {{ .by }})
+        }
+        else if (has_by && scope == "rowdata_only" && by_scope == "rowdata_only") {
+            modify_features(.data, "mutate", ..., .by = {{ .by }})
+        }
+        else mutate_via_tibble(.data, ..., .by = {{ .by }})
 
         # Record latest mutate scope into metadata for testing/introspection
         meta <- S4Vectors::metadata(result)
@@ -198,13 +200,17 @@ mutate_assay <- function(.data, ...) {
 }
 
 # Internal helper: perform mutate via tibble conversion and map back to SE
-mutate_via_tibble <- function(.data, ...) {
+mutate_via_tibble <- function(.data, ..., .by = NULL) {
     # Check that we are not modifying a key column
     cols <- enquos(...) |> names()
+    .by_quo <- rlang::enquo(.by)
     
     # Deprecation of special column names
     .cols <- enquos(..., .ignore_empty="all") %>% 
         map(~ quo_name(.x)) %>% unlist()
+    if (!rlang::quo_is_null(.by_quo)) {
+        .cols <- c(.cols, quo_name(.by_quo))
+    }
     if (is_sample_feature_deprecated_used(.data, .cols)) {
         .data <- ping_old_special_column_into_metadata(.data)
     }
@@ -238,17 +244,12 @@ mutate_via_tibble <- function(.data, ...) {
     # If Ranges column not in query perform fast as_tibble
     skip_GRanges <-
         get_GRanges_colnames() %in% 
-        cols |>
-        not()
+        c(cols, .cols) |>
+        not() |>
+        all()
     
-    mutated_tbl <- .data |>
+    return(.data |>
         as_tibble(skip_GRanges=skip_GRanges) |>
-        dplyr::mutate(...)
-
-    if (!all(get_needed_columns(.data) %in% colnames(mutated_tbl))) {
-        tidy_message(data_frame_returned_message)
-        return(mutated_tbl)
-    }
-
-    return(update_SE_from_tibble(mutated_tbl, .data))
+        dplyr::mutate(..., .by = {{ .by }}) |>
+        update_SE_from_tibble(.data))
 }

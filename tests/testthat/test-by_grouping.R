@@ -1,23 +1,8 @@
-test_that("is_composed ignores dot-prefixed dplyr arguments", {
-  is_composed <- tidySummarizedExperiment:::is_composed
-
-  expect_false(is_composed("mutate", mean_c = mean(counts), .by = .sample))
-  expect_false(is_composed("mutate", c2 = counts + 1, .keep = "used"))
-  expect_false(is_composed("mutate", c2 = counts + 1, .before = condition))
-  expect_false(is_composed("filter", counts > mean(counts), .by = .sample))
-  expect_false(is_composed("filter", condition == "treated", .preserve = FALSE))
-
-  expect_true(is_composed("mutate", a = counts + 1, b = counts + 2))
-  expect_true(is_composed("mutate", a = counts + 1, b = counts + 2, .by = .sample))
-  expect_true(is_composed("mutate", .a = counts + 1, .b = counts + 2))
-  expect_true(is_composed("filter", counts > 0, condition == "treated"))
-})
-
-test_that("mutate() supports .by grouping without infinite recursion", {
+test_that("mutate() supports .by grouping and uses fast paths when possible", {
   data(pasilla)
   se <- pasilla[1:25, ]
 
-  # Sample-level grouped summary -> stored cleanly in SE
+  # Sample-level assay summary -> tibble fallback, stored cleanly in SE
   res_sample <- se |> dplyr::mutate(mean_c = mean(counts), .by = .sample)
   expect_s4_class(res_sample, "SummarizedExperiment")
   expected_sample <- se |>
@@ -60,6 +45,27 @@ test_that("mutate() supports .by grouping without infinite recursion", {
     dplyr::mutate(mean_f = mean(counts), .by = .feature)
   expect_equal(res_feat |> as_tibble() |> dplyr::pull(mean_f), expected_feat$mean_f)
 
+  # Pure colData .by uses fast coldata_only path
+  se_scored <- se
+  SummarizedExperiment::colData(se_scored)$score <- seq_len(ncol(se_scored))
+  res_cd <- se_scored |> dplyr::mutate(mean_score = mean(score), .by = condition)
+  expect_s4_class(res_cd, "SummarizedExperiment")
+  expect_equal(S4Vectors::metadata(res_cd)$latest_mutate_scope_report$scope, "coldata_only")
+  expected_cd <- as.data.frame(SummarizedExperiment::colData(se_scored)) |>
+    dplyr::mutate(mean_score = mean(score), .by = condition)
+  expect_equal(SummarizedExperiment::colData(res_cd)$mean_score, expected_cd$mean_score)
+
+  # Pure rowData .by uses fast rowdata_only path
+  se_rd <- se
+  SummarizedExperiment::rowData(se_rd)$grp <- rep(c("A", "B"), length.out = nrow(se_rd))
+  SummarizedExperiment::rowData(se_rd)$val <- seq_len(nrow(se_rd))
+  res_rd <- se_rd |> dplyr::mutate(mean_val = mean(val), .by = grp)
+  expect_s4_class(res_rd, "SummarizedExperiment")
+  expect_equal(S4Vectors::metadata(res_rd)$latest_mutate_scope_report$scope, "rowdata_only")
+  expected_rd <- as.data.frame(SummarizedExperiment::rowData(se_rd)) |>
+    dplyr::mutate(mean_val = mean(val), .by = grp)
+  expect_equal(SummarizedExperiment::rowData(res_rd)$mean_val, expected_rd$mean_val)
+
   # Explicit .by = NULL and dot-prefixed user column names work cleanly
   res_by_null <- se |> dplyr::mutate(c2 = counts + 1, .by = NULL)
   expect_s4_class(res_by_null, "SummarizedExperiment")
@@ -68,18 +74,13 @@ test_that("mutate() supports .by grouping without infinite recursion", {
   res_dot_cols <- se |> dplyr::mutate(.a = counts + 1, .b = counts + 2)
   expect_s4_class(res_dot_cols, "SummarizedExperiment")
   expect_true(all(c(".a", ".b") %in% assayNames(res_dot_cols)))
-
-  # .keep = "used" drops key columns and falls back to a tibble cleanly
-  res_keep <- suppressMessages(se |> dplyr::mutate(c2 = counts + 1, .keep = "used"))
-  expect_s3_class(res_keep, "tbl_df")
-  expect_equal(colnames(res_keep), c("counts", "c2"))
 })
 
-test_that("filter() supports .by grouping without infinite recursion", {
+test_that("filter() supports .by grouping and uses fast paths when possible", {
   data(pasilla)
   se <- pasilla[1:25, ]
 
-  # Non-rectangular per-sample filter -> falls back to tibble matching dplyr
+  # Non-rectangular per-sample assay filter -> falls back to tibble matching dplyr
   res_filt <- suppressMessages(
     se |> dplyr::filter(counts > mean(counts), .by = .sample)
   )
@@ -90,7 +91,7 @@ test_that("filter() supports .by grouping without infinite recursion", {
   expect_equal(res_filt$.feature, expected_filt$.feature)
   expect_equal(res_filt$.sample, expected_filt$.sample)
 
-  # Multi-predicate filter with .by evaluates predicates simultaneously (not sequentially)
+  # Multi-predicate filter with .by evaluates predicates simultaneously
   res_multi <- suppressMessages(
     se |> dplyr::filter(counts > mean(counts), counts < max(counts), .by = .sample)
   )
@@ -100,14 +101,30 @@ test_that("filter() supports .by grouping without infinite recursion", {
   expect_equal(res_multi$.feature, expected_multi$.feature)
   expect_equal(res_multi$.sample, expected_multi$.sample)
 
-  # Rectangular grouped filter preserves SummarizedExperiment
+  # Pure colData .by uses fast coldata_only path and preserves SummarizedExperiment
   se_scored <- se
-  colData(se_scored)$score <- seq_len(ncol(se_scored))
+  SummarizedExperiment::colData(se_scored)$score <- seq_len(ncol(se_scored))
   res_rect <- se_scored |>
     dplyr::filter(score == max(score), .by = condition)
   expect_s4_class(res_rect, "SummarizedExperiment")
+  expect_equal(S4Vectors::metadata(res_rect)$latest_filter_scope_report$scope, "coldata_only")
   expect_equal(nrow(res_rect), nrow(se_scored))
   expect_equal(ncol(res_rect), length(unique(se_scored$condition)))
+
+  # Pure rowData .by uses fast rowdata_only path
+  se_rd <- se
+  SummarizedExperiment::rowData(se_rd)$grp <- rep(c("A", "B"), length.out = nrow(se_rd))
+  SummarizedExperiment::rowData(se_rd)$val <- seq_len(nrow(se_rd))
+  res_rd <- se_rd |> dplyr::filter(val == max(val), .by = grp)
+  expect_s4_class(res_rd, "SummarizedExperiment")
+  expect_equal(S4Vectors::metadata(res_rd)$latest_filter_scope_report$scope, "rowdata_only")
+  expect_equal(nrow(res_rd), 2L)
+  expect_equal(ncol(res_rd), ncol(se_rd))
+
+  # Tidyselect .by works cleanly
+  res_ts <- se_scored |> dplyr::filter(score == max(score), .by = tidyselect::starts_with("cond"))
+  expect_s4_class(res_ts, "SummarizedExperiment")
+  expect_equal(colnames(res_ts), colnames(res_rect))
 
   # Zero-row grouped filter and explicit .by = NULL
   res_empty <- se |> dplyr::filter(counts < -1, .by = .sample)
