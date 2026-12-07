@@ -71,9 +71,32 @@ filter.SummarizedExperiment <- function(.data, ..., .preserve=FALSE) {
         .data <- ping_old_special_column_into_metadata(.data)
     }
 
-    # Decompose composed queries (multiple predicates)
-    if (is_composed("filter", ...)) {
+    dot_names <- names(enquos(...))
+    has_dot_args <- !is.null(dot_names) && any(dot_names %in% .dplyr_dot_args("filter"))
+
+    # Decompose composed queries (multiple predicates without dot-prefixed dplyr args)
+    if (!has_dot_args && is_composed("filter", ...)) {
         return(decompose_tidy_operation("filter", ..., .preserve = .preserve)(.data))
+    }
+
+    if (has_dot_args) {
+        new_meta <- .data |>
+            as_tibble(skip_GRanges=TRUE) |>
+            dplyr::filter(..., .preserve=.preserve)
+
+        if (!is_rectangular(new_meta, .data)) {
+            tidy_message(paste0(
+                "The resulting data frame is not rectangular ",
+                "(all genes for all samples), a tibble is returned ",
+                "for independent data analysis."
+            ))
+            return(new_meta)
+        } else {
+            return(.data[
+                unique(pull(new_meta, !!f_(.data)$symbol)),
+                unique(pull(new_meta, !!s_(.data)$symbol))
+            ])
+        }
     }
 
     # Analyze scope and dispatch

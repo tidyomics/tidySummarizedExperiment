@@ -142,8 +142,18 @@ analyze_query_scope_mutate <- function(se, ...) {
 #' @export
 mutate.SummarizedExperiment <- function(.data, ...) {
 
-       # Check if query is composed (multiple expressions)
-    if (is_composed("mutate", ...)) return(decompose_tidy_operation("mutate", ...)(.data))
+        dot_names <- names(enquos(...))
+        has_dot_args <- !is.null(dot_names) && any(dot_names %in% .dplyr_dot_args("mutate"))
+
+        # Check if query is composed (multiple expressions without dot-prefixed dplyr args)
+        if (!has_dot_args && is_composed("mutate", ...)) {
+            return(decompose_tidy_operation("mutate", ...)(.data))
+        }
+
+        if (has_dot_args) {
+            result <- mutate_via_tibble(.data, ...)
+            return(result)
+        }
 
         # Check for scope and dispatch elegantly
         scope_report <- analyze_query_scope_mutate(.data, ...)
@@ -231,8 +241,14 @@ mutate_via_tibble <- function(.data, ...) {
         cols |>
         not()
     
-    return(.data |>
+    mutated_tbl <- .data |>
         as_tibble(skip_GRanges=skip_GRanges) |>
-        dplyr::mutate(...) |>
-        update_SE_from_tibble(.data))
+        dplyr::mutate(...)
+
+    if (!all(get_needed_columns(.data) %in% colnames(mutated_tbl))) {
+        tidy_message(data_frame_returned_message)
+        return(mutated_tbl)
+    }
+
+    return(update_SE_from_tibble(mutated_tbl, .data))
 }
