@@ -511,3 +511,54 @@ modify_samples <- function(.data, operation, ...) {
     return(.data)
   }
 }
+
+#' Determine whether a .by selection targets only colData or only rowData
+#'
+#' @keywords internal
+#' @noRd
+.by_scope <- function(se, by_quo) {
+  coldata_cols <- c(s_(se)$name, colnames(colData(se)))
+  rowdata_cols <- c(
+    f_(se)$name,
+    if (.hasSlot(se, "rowData") || .hasSlot(se, "elementMetadata")) {
+      colnames(rowData(se))
+    } else {
+      character(0)
+    }
+  )
+  assay_cols <- assayNames(se)
+  if (is.null(assay_cols)) assay_cols <- character(0)
+  granges_cols <- if (is(se, "RangedSummarizedExperiment")) {
+    get_GRanges_colnames()
+  } else {
+    character(0)
+  }
+
+  all_cols <- unique(c(rowdata_cols, coldata_cols, assay_cols, granges_cols))
+  dummy_tbl <- tibble::as_tibble(
+    stats::setNames(
+      replicate(length(all_cols), logical(0), simplify = FALSE),
+      all_cols
+    )
+  )
+
+  selected <- tryCatch(
+    names(tidyselect::eval_select(by_quo, data = dummy_tbl)),
+    error = function(e) NULL
+  )
+  if (is.null(selected) || length(selected) == 0L) {
+    return("unknown")
+  }
+
+  if (all(selected %in% coldata_cols) &&
+      !any(selected %in% c(rowdata_cols, assay_cols, granges_cols))) {
+    return("coldata_only")
+  }
+
+  if (all(selected %in% rowdata_cols) &&
+      !any(selected %in% c(coldata_cols, assay_cols, granges_cols))) {
+    return("rowdata_only")
+  }
+
+  "mixed"
+}

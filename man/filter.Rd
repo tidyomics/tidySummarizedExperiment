@@ -5,7 +5,7 @@
 \alias{filter.SummarizedExperiment}
 \title{Keep or drop rows that match a condition}
 \usage{
-\method{filter}{SummarizedExperiment}(.data, ..., .preserve = FALSE)
+\method{filter}{SummarizedExperiment}(.data, ..., .by = NULL, .preserve = FALSE)
 }
 \arguments{
 \item{.data}{A data frame, data frame extension (e.g. a tibble), or a
@@ -18,6 +18,9 @@ multiple expressions are included, they are combined with the \code{&} operator.
 To combine expressions using \code{|} instead, wrap them in \code{\link[dplyr:when_any]{when_any()}}. Only
 rows for which all expressions evaluate to \code{TRUE} are kept (for \code{filter()})
 or dropped (for \code{filter_out()}).}
+
+\item{.by}{<\code{\link[dplyr:dplyr_tidy_select]{tidy-select}}> Optionally, a selection of columns to
+group by for just this operation, functioning as an alternative to \code{\link[dplyr:group_by]{group_by()}}.}
 
 \item{.preserve}{Relevant when the \code{.data} input is grouped. If \code{.preserve = FALSE} (the default), the grouping structure is recalculated based on the
 resulting data, otherwise the grouping is kept as is.}
