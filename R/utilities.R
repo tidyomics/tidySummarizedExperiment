@@ -469,10 +469,8 @@ slice_optimised <- function(.data, ..., .by = NULL, .preserve = FALSE) {
     simulate_feature_sample_from_tibble(.data, !!.by) %>% 
     dplyr::slice(..., .by = !!.by, .preserve = .preserve)
   
-  # Remove .by column only if it's not a special column
-  if (!rlang::quo_is_null(.by) && !quo_name(.by) %in% c(f_(.data)$name, s_(.data)$name)) {
-    simulated_slice <- simulated_slice %>% select(-!!.by)
-  }
+  # Keep only feature and sample key columns before joining/matching
+  simulated_slice <- simulated_slice %>% select(!!f_(.data)$symbol, !!s_(.data)$symbol)
  
   .data = 
     .data %>%
@@ -502,6 +500,47 @@ slice_optimised <- function(.data, ..., .by = NULL, .preserve = FALSE) {
       .data
     }
   }
+}
+
+# Reconstruct a SummarizedExperiment from a sliced feature/sample table when
+# the sliced pairs form an exact rectangular SE grid; otherwise return a tibble.
+slice_se_finalize <- function(.data, sliced_tbl, already_full = FALSE) {
+  f_name <- f_(.data)$name
+  s_name <- s_(.data)$name
+  f_sym <- f_(.data)$symbol
+  s_sym <- s_(.data)$symbol
+
+  if (nrow(sliced_tbl) == 0L) {
+    return(.data[integer(0), integer(0)])
+  }
+
+  sliced_keys <- sliced_tbl %>% select(!!f_sym, !!s_sym)
+  has_dups <- anyDuplicated(sliced_keys) > 0L
+
+  if (!has_dups) {
+    feat_keep <- unique(sliced_keys[[f_name]])
+    samp_keep <- unique(sliced_keys[[s_name]])
+
+    if (nrow(sliced_keys) == length(feat_keep) * length(samp_keep)) {
+      feat_idx <- match(feat_keep, rownames(.data))
+      samp_idx <- match(samp_keep, colnames(.data))
+
+      if (!anyNA(feat_idx) && !anyNA(samp_idx)) {
+        return(.data[feat_idx, samp_idx])
+      }
+    }
+  }
+
+  tidy_message(data_frame_returned_message)
+  if (already_full) {
+    return(sliced_tbl)
+  }
+
+  sub_se <- .data[
+    rownames(.data) %in% sliced_keys[[f_name]],
+    colnames(.data) %in% sliced_keys[[s_name]]
+  ]
+  left_join(sliced_keys, as_tibble(sub_se), by = c(f_name, s_name))
 }
 
 
@@ -1098,8 +1137,12 @@ simulate_feature_sample_from_tibble <- function(.data, ...) {
     # Check if ... parameters reference columns in rowData or colData
     # and attach only those columns to the output
     
-    # Extract column names from ... parameters
-    slice_colnames <- get_ellipse_colnames(...)
+    # Extract column names from ... parameters (including multi-column c(a, b))
+    slice_quos <- enquos(..., .ignore_empty = "all")
+    slice_colnames <- unique(c(
+        get_ellipse_colnames(...),
+        unlist(lapply(slice_quos, function(q) all.vars(rlang::quo_get_expr(q))))
+    ))
     
     # Filter out any non-character elements (like quosures)
     slice_colnames <- slice_colnames[is.character(slice_colnames)]
