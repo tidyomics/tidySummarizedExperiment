@@ -159,42 +159,42 @@ We can use tidyverse commands to explore the tidy SummarizedExperiment object.
 We can use `slice` to choose rows by position, for example to choose the first row.
 
 ```{r}
-pasilla %>%
+pasilla |>
     dplyr::slice(1)
 ```
 
 We can use `filter` to choose rows by criteria.
 
 ```{r}
-pasilla %>%
+pasilla |>
     filter(condition == "untreated")
 ```
 
 We can use `select` to choose columns.
 
 ```{r}
-pasilla %>%
+pasilla |>
     select(.sample)
 ```
 
 We can use `count` to count how many rows we have for each sample.
 
 ```{r}
-pasilla %>%
+pasilla |>
     dplyr::count(.sample)
 ```
 
 We can use `distinct` to see what distinct sample information we have.
 
 ```{r}
-pasilla %>%
+pasilla |>
     distinct(.sample, condition, type)
 ```
 
 We could use `rename` to rename a column. For example, to modify the type column name.
 
 ```{r}
-pasilla %>%
+pasilla |>
     dplyr::rename(sequencing=type)
 ```
 
@@ -202,14 +202,14 @@ We could use `mutate` to create a column. For example, we could create a new typ
 and paired instead of single_end and paired_end.
 
 ```{r}
-pasilla %>%
+pasilla |>
     mutate(type=gsub("_end", "", type))
 ```
 
 We could use `unite` to combine multiple columns into a single column.
 
 ```{r}
-pasilla %>%
+pasilla |>
     unite("group", c(condition, type))
 ```
 
@@ -217,10 +217,10 @@ We can use `append_samples` to combine multiple SummarizedExperiment objects by 
 
 ```{r}
 # Create two subsets of the data
-pasilla_subset1 <- pasilla %>%
+pasilla_subset1 <- pasilla |>
     filter(condition == "untreated")
 
-pasilla_subset2 <- pasilla %>%
+pasilla_subset2 <- pasilla |>
     filter(condition == "treated")
 
 # Combine them using append_samples
@@ -228,22 +228,22 @@ combined_data <- append_samples(pasilla_subset1, pasilla_subset2)
 combined_data
 ```
 
-We can also combine commands with the tidyverse pipe `%>%`.
+We can also combine commands with the native pipe `|>`.
 
 For example, we could combine `group_by` and `summarise` to get the total counts for each sample.
 
 ```{r}
-pasilla %>%
-    group_by(.sample) %>%
+pasilla |>
+    group_by(.sample) |>
     summarise(total_counts=sum(counts))
 ```
 
 We could combine `group_by`, `mutate` and `filter` to get the transcripts with mean count > 0.
 
 ```{r}
-pasilla %>%
-    group_by(.feature) %>%
-    mutate(mean_count=mean(counts)) %>%
+pasilla |>
+    group_by(.feature) |>
+    mutate(mean_count=mean(counts)) |>
     filter(mean_count > 0)
 ```
 
@@ -276,7 +276,7 @@ We can treat `pasilla` as a normal tibble for plotting.
 Here we plot the distribution of counts per sample.
 
 ```{r plot1}
-pasilla %>%
+pasilla |>
     ggplot(aes(counts + 1, group=.sample, color=`type`)) +
     geom_density() +
     scale_x_log10() +
