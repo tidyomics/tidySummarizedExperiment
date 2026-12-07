@@ -32,6 +32,10 @@ test_that("slice_head() and slice_tail() work with by grouping on SummarizedExpe
   res_empty <- pasilla |> dplyr::slice_head(n = 0, by = .sample)
   expect_s4_class(res_empty, "SummarizedExperiment")
   expect_equal(dim(res_empty), c(0L, 0L))
+
+  res_zero_rows <- pasilla[0, ] |> dplyr::slice_head(n = 2, by = .sample)
+  expect_s4_class(res_zero_rows, "SummarizedExperiment")
+  expect_equal(dim(res_zero_rows), c(0L, 0L))
 })
 
 test_that("slice_min() and slice_max() work with and without by grouping", {

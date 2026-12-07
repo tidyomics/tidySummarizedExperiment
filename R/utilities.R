@@ -1112,8 +1112,13 @@ get_special_column_name_symbol <- function(name) {
 simulate_feature_sample_from_tibble <- function(.data, ...) {
 
     . <- NULL
-    r <- rownames(.data) %>% .[rep(1:length(.), ncol(.data) )]
-    c <- colnames(.data) %>% .[rep(1:length(.), each = nrow(.data) )]
+    if (nrow(.data) == 0L || ncol(.data) == 0L) {
+        r <- character(0)
+        c <- character(0)
+    } else {
+        r <- rownames(.data)[rep(seq_len(nrow(.data)), ncol(.data))]
+        c <- colnames(.data)[rep(seq_len(ncol(.data)), each = nrow(.data))]
+    }
     
     # Create base tibble with feature and sample columns
     result_tibble <- tibble(!!f_(.data)$symbol := r,  !!s_(.data)$symbol := c)
