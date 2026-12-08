@@ -1,6 +1,12 @@
 \name{NEWS}
 \title{News for Package \pkg{tidySummarizedExperiment}}
 
+\section{Changes in version 1.23.3}{
+\itemize{
+    \item Added \code{slice_head()}, \code{slice_tail()}, \code{slice_min()}, \code{slice_max()}, and \code{slice_sample()} methods for \code{SummarizedExperiment} with \code{by} grouping support.
+    \item Fixed multi-column \code{.by} grouping in \code{slice()} and empty \code{SummarizedExperiment} handling in \code{simulate_feature_sample_from_tibble()}.
+}}
+
 \section{Changes in version 1.19.7}{
 \itemize{
     \item Refactored \code{mutate()}, \code{filter()}, \code{select()} and join methods for \code{SummarizedExperiment} with query-scope analysis and operation decomposition.
