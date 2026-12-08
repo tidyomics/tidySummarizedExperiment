@@ -2,7 +2,7 @@ tidySummarizedExperiment - part of tidytranscriptomics
 ================
 
 <!-- badges: start -->
- 
+
 [![Lifecycle:maturing](https://img.shields.io/badge/lifecycle-maturing-blue.svg)](https://www.tidyverse.org/lifecycle/#maturing)
 [![R build
 status](https://github.com/stemangiola/tidySummarizedExperiment/workflows/R-CMD-check-bioc/badge.svg)](https://github.com/stemangiola/tidySummarizedExperiment/actions)
@@ -81,44 +81,44 @@ Load libraries used in the examples.
 ``` r
 library(ggplot2)
 library(tidySummarizedExperiment)
+tidy_print_on(remember = TRUE)
 ```
 
-# Create `tidySummarizedExperiment`, the best of both worlds!
+# `tidySummarizedExperiment`, the best of both worlds!
 
-This is a SummarizedExperiment object but it is evaluated as a tibble.
-So it is fully compatible both with SummarizedExperiment and tidyverse
-APIs.
+This is a SummarizedExperiment object, but it becomes fully compatible
+with both SummarizedExperiment and tidyverse APIs.
 
 ``` r
-pasilla_tidy <- tidySummarizedExperiment::pasilla 
+pasilla <- tidySummarizedExperiment::pasilla 
 ```
 
 **It looks like a tibble**
 
 ``` r
-pasilla_tidy
+pasilla
 ```
 
-    ## # A SummarizedExperiment-tibble abstraction: 102,193 × 5
-    ## # Features=14599 | Samples=7 | Assays=counts
-    ##    .feature    .sample counts condition type      
-    ##    <chr>       <chr>    <int> <chr>     <chr>     
-    ##  1 FBgn0000003 untrt1       0 untreated single_end
-    ##  2 FBgn0000008 untrt1      92 untreated single_end
-    ##  3 FBgn0000014 untrt1       5 untreated single_end
-    ##  4 FBgn0000015 untrt1       0 untreated single_end
-    ##  5 FBgn0000017 untrt1    4664 untreated single_end
-    ##  6 FBgn0000018 untrt1     583 untreated single_end
-    ##  7 FBgn0000022 untrt1       0 untreated single_end
-    ##  8 FBgn0000024 untrt1      10 untreated single_end
-    ##  9 FBgn0000028 untrt1       0 untreated single_end
-    ## 10 FBgn0000032 untrt1    1446 untreated single_end
-    ## # ℹ 40 more rows
+    ## # A SummarizedExperiment abstraction: Features=14599 | Samples=7 | Assays=counts
+    ## #                                   |------ COVARIATES ----|
+    ##        .feature    .sample | counts | condition type       |
+    ##        <chr>       <chr>   | <chr>  | <chr>     <chr>      |
+    ## 1      FBgn0000003 untrt1  | 0      | untreated single_end |
+    ## 2      FBgn0000008 untrt1  | 92     | untreated single_end |
+    ## 3      FBgn0000014 untrt1  | 5      | untreated single_end |
+    ## 4      FBgn0000015 untrt1  | 0      | untreated single_end |
+    ## 5      FBgn0000017 untrt1  | 4664   | untreated single_end |
+    ##        --------    ------- - ------ - --------- ----       -
+    ## 102189 FBgn0261571 trt3    | 0      | treated   paired_end |
+    ## 102190 FBgn0261572 trt3    | 3      | treated   paired_end |
+    ## 102191 FBgn0261573 trt3    | 1908   | treated   paired_end |
+    ## 102192 FBgn0261574 trt3    | 3047   | treated   paired_end |
+    ## 102193 FBgn0261575 trt3    | 4      | treated   paired_end |
 
 **But it is a SummarizedExperiment object after all**
 
 ``` r
-assays(pasilla_tidy)
+assays(pasilla)
 ```
 
     ## List of length 1
@@ -133,43 +133,43 @@ We can use `slice` to choose rows by position, for example to choose the
 first row.
 
 ``` r
-pasilla_tidy %>%
+pasilla |>
     slice(1)
 ```
 
-    ## # A SummarizedExperiment-tibble abstraction: 1 × 5
-    ## # Features=1 | Samples=1 | Assays=counts
-    ##   .feature    .sample counts condition type      
-    ##   <chr>       <chr>    <int> <chr>     <chr>     
-    ## 1 FBgn0000003 untrt1       0 untreated single_end
+    ## # A SummarizedExperiment abstraction: Features=1 | Samples=1 | Assays=counts
+    ## #                              |------ COVARIATES ----|
+    ##   .feature    .sample | counts | condition type       |
+    ##   <chr>       <chr>   |  <int> | <chr>     <chr>      |
+    ## 1 FBgn0000003 untrt1  |      0 | untreated single_end |
 
 We can use `filter` to choose rows by criteria.
 
 ``` r
-pasilla_tidy %>%
+pasilla |>
     filter(condition == "untreated")
 ```
 
-    ## # A SummarizedExperiment-tibble abstraction: 58,396 × 5
-    ## # Features=14599 | Samples=4 | Assays=counts
-    ##    .feature    .sample counts condition type      
-    ##    <chr>       <chr>    <int> <chr>     <chr>     
-    ##  1 FBgn0000003 untrt1       0 untreated single_end
-    ##  2 FBgn0000008 untrt1      92 untreated single_end
-    ##  3 FBgn0000014 untrt1       5 untreated single_end
-    ##  4 FBgn0000015 untrt1       0 untreated single_end
-    ##  5 FBgn0000017 untrt1    4664 untreated single_end
-    ##  6 FBgn0000018 untrt1     583 untreated single_end
-    ##  7 FBgn0000022 untrt1       0 untreated single_end
-    ##  8 FBgn0000024 untrt1      10 untreated single_end
-    ##  9 FBgn0000028 untrt1       0 untreated single_end
-    ## 10 FBgn0000032 untrt1    1446 untreated single_end
-    ## # ℹ 40 more rows
+    ## # A SummarizedExperiment abstraction: Features=14599 | Samples=4 | Assays=counts
+    ## #                                  |------ COVARIATES ----|
+    ##       .feature    .sample | counts | condition type       |
+    ##       <chr>       <chr>   | <chr>  | <chr>     <chr>      |
+    ## 1     FBgn0000003 untrt1  | 0      | untreated single_end |
+    ## 2     FBgn0000008 untrt1  | 92     | untreated single_end |
+    ## 3     FBgn0000014 untrt1  | 5      | untreated single_end |
+    ## 4     FBgn0000015 untrt1  | 0      | untreated single_end |
+    ## 5     FBgn0000017 untrt1  | 4664   | untreated single_end |
+    ##       --------    ------- - ------ - --------- ----       -
+    ## 58392 FBgn0261571 untrt4  | 0      | untreated paired_end |
+    ## 58393 FBgn0261572 untrt4  | 11     | untreated paired_end |
+    ## 58394 FBgn0261573 untrt4  | 1612   | untreated paired_end |
+    ## 58395 FBgn0261574 untrt4  | 2819   | untreated paired_end |
+    ## 58396 FBgn0261575 untrt4  | 3      | untreated paired_end |
 
 We can use `select` to choose columns.
 
 ``` r
-pasilla_tidy %>%
+pasilla |>
     select(.sample)
 ```
 
@@ -191,7 +191,7 @@ pasilla_tidy %>%
 We can use `count` to count how many rows we have for each sample.
 
 ``` r
-pasilla_tidy %>%
+pasilla |>
     count(.sample)
 ```
 
@@ -209,7 +209,7 @@ pasilla_tidy %>%
 We can use `distinct` to see what distinct sample information we have.
 
 ``` r
-pasilla_tidy %>%
+pasilla |>
     distinct(.sample, condition, type)
 ```
 
@@ -228,82 +228,82 @@ We could use `rename` to rename a column. For example, to modify the
 type column name.
 
 ``` r
-pasilla_tidy %>%
+pasilla |>
     rename(sequencing=type)
 ```
 
-    ## # A SummarizedExperiment-tibble abstraction: 102,193 × 5
-    ## # Features=14599 | Samples=7 | Assays=counts
-    ##    .feature    .sample counts condition sequencing
-    ##    <chr>       <chr>    <int> <chr>     <chr>     
-    ##  1 FBgn0000003 untrt1       0 untreated single_end
-    ##  2 FBgn0000008 untrt1      92 untreated single_end
-    ##  3 FBgn0000014 untrt1       5 untreated single_end
-    ##  4 FBgn0000015 untrt1       0 untreated single_end
-    ##  5 FBgn0000017 untrt1    4664 untreated single_end
-    ##  6 FBgn0000018 untrt1     583 untreated single_end
-    ##  7 FBgn0000022 untrt1       0 untreated single_end
-    ##  8 FBgn0000024 untrt1      10 untreated single_end
-    ##  9 FBgn0000028 untrt1       0 untreated single_end
-    ## 10 FBgn0000032 untrt1    1446 untreated single_end
-    ## # ℹ 40 more rows
+    ## # A SummarizedExperiment abstraction: Features=14599 | Samples=7 | Assays=counts
+    ## #                                   |------ COVARIATES ----|
+    ##        .feature    .sample | counts | condition sequencing |
+    ##        <chr>       <chr>   | <chr>  | <chr>     <chr>      |
+    ## 1      FBgn0000003 untrt1  | 0      | untreated single_end |
+    ## 2      FBgn0000008 untrt1  | 92     | untreated single_end |
+    ## 3      FBgn0000014 untrt1  | 5      | untreated single_end |
+    ## 4      FBgn0000015 untrt1  | 0      | untreated single_end |
+    ## 5      FBgn0000017 untrt1  | 4664   | untreated single_end |
+    ##        --------    ------- - ------ - --------- ---------- -
+    ## 102189 FBgn0261571 trt3    | 0      | treated   paired_end |
+    ## 102190 FBgn0261572 trt3    | 3      | treated   paired_end |
+    ## 102191 FBgn0261573 trt3    | 1908   | treated   paired_end |
+    ## 102192 FBgn0261574 trt3    | 3047   | treated   paired_end |
+    ## 102193 FBgn0261575 trt3    | 4      | treated   paired_end |
 
 We could use `mutate` to create a column. For example, we could create a
 new type column that contains single and paired instead of single_end
 and paired_end.
 
 ``` r
-pasilla_tidy %>%
+pasilla |>
     mutate(type=gsub("_end", "", type))
 ```
 
-    ## # A SummarizedExperiment-tibble abstraction: 102,193 × 5
-    ## # Features=14599 | Samples=7 | Assays=counts
-    ##    .feature    .sample counts condition type  
-    ##    <chr>       <chr>    <int> <chr>     <chr> 
-    ##  1 FBgn0000003 untrt1       0 untreated single
-    ##  2 FBgn0000008 untrt1      92 untreated single
-    ##  3 FBgn0000014 untrt1       5 untreated single
-    ##  4 FBgn0000015 untrt1       0 untreated single
-    ##  5 FBgn0000017 untrt1    4664 untreated single
-    ##  6 FBgn0000018 untrt1     583 untreated single
-    ##  7 FBgn0000022 untrt1       0 untreated single
-    ##  8 FBgn0000024 untrt1      10 untreated single
-    ##  9 FBgn0000028 untrt1       0 untreated single
-    ## 10 FBgn0000032 untrt1    1446 untreated single
-    ## # ℹ 40 more rows
+    ## # A SummarizedExperiment abstraction: Features=14599 | Samples=7 | Assays=counts
+    ## #                                   |---- COVARIATES --|
+    ##        .feature    .sample | counts | condition type   |
+    ##        <chr>       <chr>   | <chr>  | <chr>     <chr>  |
+    ## 1      FBgn0000003 untrt1  | 0      | untreated single |
+    ## 2      FBgn0000008 untrt1  | 92     | untreated single |
+    ## 3      FBgn0000014 untrt1  | 5      | untreated single |
+    ## 4      FBgn0000015 untrt1  | 0      | untreated single |
+    ## 5      FBgn0000017 untrt1  | 4664   | untreated single |
+    ##        --------    ------- - ------ - --------- ----   -
+    ## 102189 FBgn0261571 trt3    | 0      | treated   paired |
+    ## 102190 FBgn0261572 trt3    | 3      | treated   paired |
+    ## 102191 FBgn0261573 trt3    | 1908   | treated   paired |
+    ## 102192 FBgn0261574 trt3    | 3047   | treated   paired |
+    ## 102193 FBgn0261575 trt3    | 4      | treated   paired |
 
 We could use `unite` to combine multiple columns into a single column.
 
 ``` r
-pasilla_tidy %>%
+pasilla |>
     unite("group", c(condition, type))
 ```
 
-    ## # A SummarizedExperiment-tibble abstraction: 102,193 × 4
-    ## # Features=14599 | Samples=7 | Assays=counts
-    ##    .feature    .sample counts group               
-    ##    <chr>       <chr>    <int> <chr>               
-    ##  1 FBgn0000003 untrt1       0 untreated_single_end
-    ##  2 FBgn0000008 untrt1      92 untreated_single_end
-    ##  3 FBgn0000014 untrt1       5 untreated_single_end
-    ##  4 FBgn0000015 untrt1       0 untreated_single_end
-    ##  5 FBgn0000017 untrt1    4664 untreated_single_end
-    ##  6 FBgn0000018 untrt1     583 untreated_single_end
-    ##  7 FBgn0000022 untrt1       0 untreated_single_end
-    ##  8 FBgn0000024 untrt1      10 untreated_single_end
-    ##  9 FBgn0000028 untrt1       0 untreated_single_end
-    ## 10 FBgn0000032 untrt1    1446 untreated_single_end
-    ## # ℹ 40 more rows
+    ## # A SummarizedExperiment abstraction: Features=14599 | Samples=7 | Assays=counts
+    ## #                                   |------ COVARIATES ----|
+    ##        .feature    .sample | counts | group                |
+    ##        <chr>       <chr>   | <chr>  | <chr>                |
+    ## 1      FBgn0000003 untrt1  | 0      | untreated_single_end |
+    ## 2      FBgn0000008 untrt1  | 92     | untreated_single_end |
+    ## 3      FBgn0000014 untrt1  | 5      | untreated_single_end |
+    ## 4      FBgn0000015 untrt1  | 0      | untreated_single_end |
+    ## 5      FBgn0000017 untrt1  | 4664   | untreated_single_end |
+    ##        --------    ------- - ------ - -----                -
+    ## 102189 FBgn0261571 trt3    | 0      | treated_paired_end   |
+    ## 102190 FBgn0261572 trt3    | 3      | treated_paired_end   |
+    ## 102191 FBgn0261573 trt3    | 1908   | treated_paired_end   |
+    ## 102192 FBgn0261574 trt3    | 3047   | treated_paired_end   |
+    ## 102193 FBgn0261575 trt3    | 4      | treated_paired_end   |
 
-We can also combine commands with the tidyverse pipe `%>%`.
+We can also combine commands with the native pipe `|>`.
 
 For example, we could combine `group_by` and `summarise` to get the
 total counts for each sample.
 
 ``` r
-pasilla_tidy %>%
-    group_by(.sample) %>%
+pasilla |>
+    group_by(.sample) |>
     summarise(total_counts=sum(counts))
 ```
 
@@ -322,9 +322,9 @@ We could combine `group_by`, `mutate` and `filter` to get the
 transcripts with mean count \> 0.
 
 ``` r
-pasilla_tidy %>%
-    group_by(.feature) %>%
-    mutate(mean_count=mean(counts)) %>%
+pasilla |>
+    group_by(.feature) |>
+    mutate(mean_count=mean(counts)) |>
     filter(mean_count > 0)
 ```
 
@@ -367,12 +367,12 @@ my_theme <-
     )
 ```
 
-We can treat `pasilla_tidy` as a normal tibble for plotting.
+We can treat `pasilla` as a normal tibble for plotting.
 
 Here we plot the distribution of counts per sample.
 
 ``` r
-pasilla_tidy %>%
+pasilla |>
     ggplot(aes(counts + 1, group=.sample, color=`type`)) +
     geom_density() +
     scale_x_log10() +
