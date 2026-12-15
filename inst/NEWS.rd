@@ -1,6 +1,11 @@
 \name{NEWS}
 \title{News for Package \pkg{tidySummarizedExperiment}}
 
+\section{Changes in version 1.23.5}{
+\itemize{
+    \item Fixed infinite recursion when using \code{.by} in \code{mutate()} and \code{filter()} for \code{SummarizedExperiment}, adding \code{.by} as a formal argument while keeping pure \code{colData}/\code{rowData} \code{.by} queries on fast paths.
+}}
+
 \section{Changes in version 1.23.4}{
 \itemize{
     \item Fixed \code{rowdata_only} joins checking \code{colData} rownames instead of \code{rowData} rownames, so feature annotations stay in \code{rowData}.

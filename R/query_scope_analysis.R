@@ -522,19 +522,18 @@ modify_samples <- function(.data, operation, ...) {
     f_(se)$name,
     if (.hasSlot(se, "rowData") || .hasSlot(se, "elementMetadata")) {
       colnames(rowData(se))
-    } else {
-      character(0)
     }
   )
   assay_cols <- assayNames(se)
-  if (is.null(assay_cols)) assay_cols <- character(0)
-  granges_cols <- if (is(se, "RangedSummarizedExperiment")) {
-    get_GRanges_colnames()
-  } else {
-    character(0)
-  }
+  granges_cols <- if (is(se, "RangedSummarizedExperiment")) get_GRanges_colnames()
 
-  all_cols <- unique(c(rowdata_cols, coldata_cols, assay_cols, granges_cols))
+  # Resolve .by against a 0-row column-name tibble without materializing the SE.
+  # strict = FALSE skips unknown/deprecated names so they return "unknown" and
+  # fall through to the tibble path (where dplyr handles errors/deprecation).
+  all_cols <- setdiff(
+    unique(c(rowdata_cols, coldata_cols, assay_cols, granges_cols)),
+    c("", NA_character_)
+  )
   dummy_tbl <- tibble::as_tibble(
     stats::setNames(
       replicate(length(all_cols), logical(0), simplify = FALSE),
@@ -542,13 +541,13 @@ modify_samples <- function(.data, operation, ...) {
     )
   )
 
-  selected <- tryCatch(
-    names(tidyselect::eval_select(by_quo, data = dummy_tbl)),
-    error = function(e) NULL
-  )
-  if (is.null(selected) || length(selected) == 0L) {
-    return("unknown")
-  }
+  selected <- names(tidyselect::eval_select(
+    by_quo,
+    data = dummy_tbl,
+    strict = FALSE,
+    allow_rename = FALSE
+  ))
+  if (length(selected) == 0L) return("unknown")
 
   if (all(selected %in% coldata_cols) &&
       !any(selected %in% c(rowdata_cols, assay_cols, granges_cols))) {
