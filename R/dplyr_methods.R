@@ -366,6 +366,91 @@ slice.SummarizedExperiment <- function(.data, ..., .by = NULL, .preserve = FALSE
     slice_optimised(.data, ..., .by = !!.by, .preserve = .preserve)
 }
 
+#' @rdname slice
+#' @inheritParams dplyr::slice_head
+#' @importFrom dplyr slice_head
+#' @export
+slice_head.SummarizedExperiment <- function(.data, ..., n, prop, by = NULL) {
+  simulated_slice <-
+    simulate_feature_sample_from_tibble(.data, {{ by }}) |>
+    dplyr::slice_head(..., n = n, prop = prop, by = {{ by }})
+
+  slice_se_finalize(.data, simulated_slice, already_full = FALSE)
+}
+
+#' @rdname slice
+#' @inheritParams dplyr::slice_tail
+#' @importFrom dplyr slice_tail
+#' @export
+slice_tail.SummarizedExperiment <- function(.data, ..., n, prop, by = NULL) {
+  simulated_slice <-
+    simulate_feature_sample_from_tibble(.data, {{ by }}) |>
+    dplyr::slice_tail(..., n = n, prop = prop, by = {{ by }})
+
+  slice_se_finalize(.data, simulated_slice, already_full = FALSE)
+}
+
+#' @rdname slice
+#' @inheritParams dplyr::slice_min
+#' @importFrom dplyr slice_min
+#' @export
+slice_min.SummarizedExperiment <- function(.data, order_by, ..., n, prop,
+    by = NULL, with_ties = TRUE, na_rm = FALSE) {
+  sliced_tbl <-
+    .data |>
+    as_tibble() |>
+    dplyr::slice_min(
+      order_by = {{ order_by }}, ..., n = n, prop = prop,
+      by = {{ by }}, with_ties = with_ties, na_rm = na_rm
+    )
+
+  slice_se_finalize(.data, sliced_tbl, already_full = TRUE)
+}
+
+#' @rdname slice
+#' @inheritParams dplyr::slice_max
+#' @importFrom dplyr slice_max
+#' @export
+slice_max.SummarizedExperiment <- function(.data, order_by, ..., n, prop,
+    by = NULL, with_ties = TRUE, na_rm = FALSE) {
+  sliced_tbl <-
+    .data |>
+    as_tibble() |>
+    dplyr::slice_max(
+      order_by = {{ order_by }}, ..., n = n, prop = prop,
+      by = {{ by }}, with_ties = with_ties, na_rm = na_rm
+    )
+
+  slice_se_finalize(.data, sliced_tbl, already_full = TRUE)
+}
+
+#' @rdname slice
+#' @inheritParams dplyr::slice_sample
+#' @importFrom dplyr slice_sample
+#' @export
+slice_sample.SummarizedExperiment <- function(.data, ..., n, prop,
+    by = NULL, weight_by = NULL, replace = FALSE) {
+  weight_by_quo <- enquo(weight_by)
+
+  if (quo_is_null(weight_by_quo)) {
+    simulated_slice <-
+      simulate_feature_sample_from_tibble(.data, {{ by }}) |>
+      dplyr::slice_sample(..., n = n, prop = prop, by = {{ by }}, replace = replace)
+
+    slice_se_finalize(.data, simulated_slice, already_full = FALSE)
+  } else {
+    sliced_tbl <-
+      .data |>
+      as_tibble() |>
+      dplyr::slice_sample(
+        ..., n = n, prop = prop, by = {{ by }},
+        weight_by = {{ weight_by }}, replace = replace
+      )
+
+    slice_se_finalize(.data, sliced_tbl, already_full = TRUE)
+  }
+}
+
 
 #' @name sample_n
 #' @rdname sample_n

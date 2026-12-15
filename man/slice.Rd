@@ -8,9 +8,42 @@
 \alias{slice_sample}
 \alias{slice_min}
 \alias{slice_max}
+\alias{slice_head.SummarizedExperiment}
+\alias{slice_tail.SummarizedExperiment}
+\alias{slice_min.SummarizedExperiment}
+\alias{slice_max.SummarizedExperiment}
+\alias{slice_sample.SummarizedExperiment}
 \title{Subset rows using their positions}
 \usage{
 \method{slice}{SummarizedExperiment}(.data, ..., .by = NULL, .preserve = FALSE)
+
+\method{slice_head}{SummarizedExperiment}(.data, ..., n, prop, by = NULL)
+
+\method{slice_tail}{SummarizedExperiment}(.data, ..., n, prop, by = NULL)
+
+\method{slice_min}{SummarizedExperiment}(
+  .data,
+  order_by,
+  ...,
+  n,
+  prop,
+  by = NULL,
+  with_ties = TRUE,
+  na_rm = FALSE
+)
+
+\method{slice_max}{SummarizedExperiment}(
+  .data,
+  order_by,
+  ...,
+  n,
+  prop,
+  by = NULL,
+  with_ties = TRUE,
+  na_rm = FALSE
+)
+
+\method{slice_sample}{SummarizedExperiment}(.data, ..., n, prop, by = NULL, weight_by = NULL, replace = FALSE)
 }
 \arguments{
 \item{.data}{A data frame, data frame extension (e.g. a tibble), or a
@@ -26,12 +59,46 @@ Indices beyond the number of rows in the input are silently ignored.
 
 For \verb{slice_*()}, these arguments are passed on to methods.}
 
-\item{.by}{<\code{\link[dplyr:dplyr_tidy_select]{tidy-select}}> Optionally, a selection of columns to
+\item{.by, by}{\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#experimental}{\figure{lifecycle-experimental.svg}{options: alt='[Experimental]'}}}{\strong{[Experimental]}}
+
+<\code{\link[dplyr:dplyr_tidy_select]{tidy-select}}> Optionally, a selection of columns to
 group by for just this operation, functioning as an alternative to \code{\link[dplyr:group_by]{group_by()}}. For
 details and examples, see \link[dplyr:dplyr_by]{?dplyr_by}.}
 
-\item{.preserve}{Relevant when the \code{.data} input is grouped. If \code{.preserve = FALSE} (the default), the grouping structure is recalculated based on the
-resulting data, otherwise the grouping is kept as is.}
+\item{.preserve}{Relevant when the \code{.data} input is grouped.
+If \code{.preserve = FALSE} (the default), the grouping structure
+is recalculated based on the resulting data, otherwise the grouping is kept as is.}
+
+\item{n, prop}{Provide either \code{n}, the number of rows, or \code{prop}, the
+proportion of rows to select. If neither are supplied, \code{n = 1} will be
+used. If \code{n} is greater than the number of rows in the group
+(or \code{prop > 1}), the result will be silently truncated to the group size.
+\code{prop} will be rounded towards zero to generate an integer number of
+rows.
+
+A negative value of \code{n} or \code{prop} will be subtracted from the group
+size. For example, \code{n = -2} with a group of 5 rows will select 5 - 2 = 3
+rows; \code{prop = -0.25} with 8 rows will select 8 * (1 - 0.25) = 6 rows.}
+
+\item{order_by}{<\code{\link[rlang:args_data_masking]{data-masking}}> Variable or
+function of variables to order by. To order by multiple variables, wrap
+them in a data frame or tibble.}
+
+\item{with_ties}{Should ties be kept together? The default, \code{TRUE},
+may return more rows than you request. Use \code{FALSE} to ignore ties,
+and return the first \code{n} rows.}
+
+\item{na_rm}{Should missing values in \code{order_by} be removed from the result?
+If \code{FALSE}, \code{NA} values are sorted to the end (like in \code{\link[dplyr:arrange]{arrange()}}), so
+they will only be included if there are insufficient non-missing values to
+reach \code{n}/\code{prop}.}
+
+\item{weight_by}{<\code{\link[rlang:args_data_masking]{data-masking}}> Sampling
+weights. This must evaluate to a vector of non-negative numbers the same
+length as the input. Weights are automatically standardised to sum to 1.}
+
+\item{replace}{Should sampling be performed with (\code{TRUE}) or without
+(\code{FALSE}, the default) replacement.}
 }
 \value{
 An object of the same type as \code{.data}. The output has the following
@@ -62,12 +129,6 @@ each group.
 Slice does not work with relational databases because they have no
 intrinsic notion of row order. If you want to perform the equivalent
 operation, use \code{\link[dplyr:filter]{filter()}} and \code{\link[dplyr:row_number]{row_number()}}.
-
-For \code{slice_sample()}, note that the weights provided in \code{weight_by} are
-passed through to the \code{prob} argument of \code{\link[base:sample]{base::sample.int()}}. This means
-they cannot be used to reconstruct summary statistics from the underlying
-population. See \href{https://stats.stackexchange.com/q/639211/}{this discussion}
-for more details.
 }
 \section{Methods}{
 
@@ -99,9 +160,9 @@ Hutchison, W.J., Keyes, T.J., The tidyomics Consortium. et al. The tidyomics eco
 Wickham, H., François, R., Henry, L., Müller, K., Vaughan, D. (2023). dplyr: A Grammar of Data Manipulation. R package version 2.1.4, https://CRAN.R-project.org/package=dplyr
 }
 \seealso{
-Other single table verbs:
-\code{\link{mutate}},
-\code{\link{rename}},
-\code{\link{summarise}}
+Other single table verbs: 
+\code{\link{mutate}()},
+\code{\link{rename}()},
+\code{\link{summarise}()}
 }
 \concept{single table verbs}
