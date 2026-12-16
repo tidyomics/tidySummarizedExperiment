@@ -58,14 +58,15 @@ analyze_query_scope_filter <- function(se, ...) {
 #' @importFrom purrr map
 #' @importFrom tidyprint tidy_message
 #' @importFrom dplyr filter
+#' @importFrom rlang enquo quo_is_null
 #' @references
 #' Hutchison, W.J., Keyes, T.J., The tidyomics Consortium. et al. The tidyomics ecosystem: enhancing omic data analyses. Nat Methods 21, 1166–1170 (2024). https://doi.org/10.1038/s41592-024-02299-2
 #' 
 #' Wickham, H., François, R., Henry, L., Müller, K., Vaughan, D. (2023). dplyr: A Grammar of Data Manipulation. R package version 2.1.4, https://CRAN.R-project.org/package=dplyr
 #' @export
 filter.SummarizedExperiment <- function(.data, ..., .by = NULL, .preserve=FALSE) {
-    .by_quo <- rlang::enquo(.by)
-    has_by <- !rlang::quo_is_null(.by_quo)
+    .by_quo <- enquo(.by)
+    has_by <- !quo_is_null(.by_quo)
 
     # Deprecation of special column names
     .cols <- enquos(..., .ignore_empty="all") %>% 

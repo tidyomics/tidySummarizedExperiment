@@ -132,7 +132,7 @@ analyze_query_scope_mutate <- function(se, ...) {
 #' data(pasilla)
 #' pasilla |> mutate(logcounts=log2(counts))
 #'
-#' @importFrom rlang enquos
+#' @importFrom rlang enquo enquos quo_is_null
 #' @importFrom dplyr mutate
 #' @references
 #' Hutchison, W.J., Keyes, T.J., The tidyomics Consortium. et al. The tidyomics ecosystem: enhancing omic data analyses. Nat Methods 21, 1166–1170 (2024). https://doi.org/10.1038/s41592-024-02299-2
@@ -142,8 +142,8 @@ analyze_query_scope_mutate <- function(se, ...) {
 #' @export
 mutate.SummarizedExperiment <- function(.data, ..., .by = NULL) {
 
-        .by_quo <- rlang::enquo(.by)
-        has_by <- !rlang::quo_is_null(.by_quo)
+        .by_quo <- enquo(.by)
+        has_by <- !quo_is_null(.by_quo)
 
         # Check if query is composed (multiple expressions without .by)
         if (!has_by && is_composed("mutate", ...)) {
@@ -199,16 +199,29 @@ mutate_assay <- function(.data, ...) {
     return(.data)
 }
 
-# Internal helper: perform mutate via tibble conversion and map back to SE
+#' Perform mutate via tibble conversion and map back to SummarizedExperiment
+#'
+#' @keywords internal
+#'
+#' @importFrom rlang enquo enquos quo_is_null quo_name
+#' @importFrom purrr map
+#'
+#' @param .data A SummarizedExperiment object
+#' @param ... Mutate expressions passed to `dplyr::mutate()`
+#' @param .by Optional tidyselect grouping columns
+#'
+#' @return A modified SummarizedExperiment object
+#'
+#' @noRd
 mutate_via_tibble <- function(.data, ..., .by = NULL) {
     # Check that we are not modifying a key column
     cols <- enquos(...) |> names()
-    .by_quo <- rlang::enquo(.by)
+    .by_quo <- enquo(.by)
     
     # Deprecation of special column names
     .cols <- enquos(..., .ignore_empty="all") %>% 
         map(~ quo_name(.x)) %>% unlist()
-    if (!rlang::quo_is_null(.by_quo)) {
+    if (!quo_is_null(.by_quo)) {
         .cols <- c(.cols, quo_name(.by_quo))
     }
     if (is_sample_feature_deprecated_used(.data, .cols)) {

@@ -515,6 +515,18 @@ modify_samples <- function(.data, operation, ...) {
 #' Determine whether a .by selection targets only colData or only rowData
 #'
 #' @keywords internal
+#'
+#' @importFrom methods .hasSlot is
+#' @importFrom SummarizedExperiment colData rowData
+#' @importFrom stats setNames
+#' @importFrom tibble as_tibble
+#' @importFrom tidyselect eval_select
+#'
+#' @param se A SummarizedExperiment object
+#' @param by_quo A quosure capturing the `.by` tidyselect expression
+#'
+#' @return Character scalar: `"coldata_only"`, `"rowdata_only"`, `"mixed"`, or `"unknown"`
+#'
 #' @noRd
 .by_scope <- function(se, by_quo) {
   coldata_cols <- c(s_(se)$name, colnames(colData(se)))
@@ -534,14 +546,14 @@ modify_samples <- function(.data, operation, ...) {
     unique(c(rowdata_cols, coldata_cols, assay_cols, granges_cols)),
     c("", NA_character_)
   )
-  dummy_tbl <- tibble::as_tibble(
-    stats::setNames(
+  dummy_tbl <- as_tibble(
+    setNames(
       replicate(length(all_cols), logical(0), simplify = FALSE),
       all_cols
     )
   )
 
-  selected <- names(tidyselect::eval_select(
+  selected <- names(eval_select(
     by_quo,
     data = dummy_tbl,
     strict = FALSE,
