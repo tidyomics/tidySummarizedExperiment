@@ -1,6 +1,12 @@
 \name{NEWS}
 \title{News for Package \pkg{tidySummarizedExperiment}}
 
+\section{Changes in version 1.23.5}{
+\itemize{
+    \item Sped up and fixed \code{as_tibble()}, \code{subset_sample_data()}, and \code{subset_feature_data()} for \code{SummarizedExperiment} objects with nested \code{DataFrame}, \code{SplitDataFrameList}, \code{List}, \code{GRanges}, \code{Rle}, or sparse matrix columns in \code{colData} or \code{rowData}, avoiding slow coercion through \code{S4Vectors::as.data.frame()}.
+    \item Added unit tests for nested \code{colData} and \code{rowData} types in \code{tests/testthat/test-tibble_methods.R}.
+}}
+
 \section{Changes in version 1.23.4}{
 \itemize{
     \item Fixed \code{rowdata_only} joins checking \code{colData} rownames instead of \code{rowData} rownames, so feature annotations stay in \code{rowData}.

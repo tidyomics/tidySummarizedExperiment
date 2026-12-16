@@ -49,8 +49,8 @@ as_tibble.SummarizedExperiment <- function(x, ...,
         # If reserved column names are present add .x
         change_reserved_column_names(x) %>% 
 
-        # Convert to tibble
-        tibble::as_tibble(rownames=s_(x)$name) %>% 
+        # Convert to tibble directly without routing nested columns through as.data.frame()
+        convert_dataframe_to_tibble(id_col = s_(x)$name, .name_repair = .name_repair) %>% 
         setNames(c(s_(x)$name, colnames(colData(x))))
   
     range_list <- if (skip_GRanges) {
@@ -67,8 +67,8 @@ as_tibble.SummarizedExperiment <- function(x, ...,
         # If reserved column names are present add .x
         change_reserved_column_names(x)%>% 
   
-        # Convert to tibble
-        tibble::as_tibble(rownames=f_(x)$name) %>% 
+        # Convert to tibble directly without routing nested columns through as.data.frame()
+        convert_dataframe_to_tibble(id_col = f_(x)$name, .name_repair = .name_repair) %>% 
         setNames(c(f_(x)$name, colnames(rowData(x))))
   
     count_info <- get_count_datasets(x)
@@ -92,4 +92,93 @@ as_tibble.SummarizedExperiment <- function(x, ...,
     # This function outputs a tibble after subsetting the columns
     else subset_tibble_output(x, count_info, sample_info,
         gene_info, range_info, !!.subset)
+}
+
+#' Convert a single DataFrame column to a tibble-compatible vector or list
+#'
+#' Avoids `S4Vectors::as.data.frame()`, which is slow on `CompressedList`
+#' columns (e.g., TCR `SplitDataFrameList`) and flattens nested `DataFrame`s.
+#'
+#' @keywords internal
+#'
+#' @importFrom methods is
+#' @importFrom vctrs vec_chop
+#' @importFrom S4Vectors elementNROWS
+#' @importFrom stats setNames
+#' @importFrom tibble as_tibble
+#'
+#' @param column A single column extracted from a `colData` or `rowData` `DFrame`.
+#' @param .name_repair Name repair strategy passed to `as_tibble()`.
+#'
+#' @return A base vector, matrix, list, or `tibble` suitable as a tibble column.
+#'
+#' @noRd
+convert_dataframe_column_to_tibble_column <- function(column, .name_repair = "check_unique") {
+    # Base R vectors, factors, lists, matrices, and data.frames pass through
+    if (!isS4(column)) return(column)
+
+    # Preserve nested DataFrames as nested tibbles rather than flattening them
+    if (is(column, "DataFrame")) {
+        return(convert_dataframe_to_tibble(column, .name_repair = .name_repair))
+    }
+
+    # CompressedList (SplitDataFrameList, CharacterList, GRangesList, ...):
+    # convert the flat unlisted data once, then split by element length to
+    # avoid allocating one S4 object per row via as.list().
+    if (is(column, "CompressedList")) {
+        flat <- convert_dataframe_column_to_tibble_column(
+            unlist(column, use.names = FALSE),
+            .name_repair = .name_repair
+        )
+        out <- vec_chop(flat, sizes = elementNROWS(column))
+        return(setNames(out, names(column)))
+    }
+
+    # Uncompressed Bioconductor List (e.g. SimpleList)
+    if (is(column, "SimpleList")) return(as.list(column))
+
+    # 2D S4 matrices (e.g. sparse Matrix), which as.data.frame() rejects
+    if (length(dim(column)) == 2L) return(as.matrix(column))
+
+    # Other S4 vectors (e.g. Rle, DNAStringSet, GRanges, IRanges):
+    # drop row names to avoid duplicate-name errors (e.g. named GRanges),
+    # unwrap 1-column data frames to vectors, and keep multi-column ones as tibbles.
+    df <- as.data.frame(column, row.names = NULL)
+    if (ncol(df) == 1L) df[[1L]] else as_tibble(df, .name_repair = .name_repair)
+}
+
+#' Convert a Bioconductor DataFrame directly to a tibble
+#'
+#' Converts each `colData` or `rowData` column without routing through
+#' `S4Vectors::as.data.frame()` and optionally prepends row names as `id_col`.
+#'
+#' @keywords internal
+#'
+#' @importFrom stats setNames
+#' @importFrom tibble as_tibble new_tibble
+#'
+#' @param dataframe A Bioconductor `DFrame`/`DataFrame` (e.g. `colData(x)` or `rowData(x)`).
+#' @param id_col Optional column name for row names (`rownames(dataframe)`).
+#' @param .name_repair Name repair strategy passed to `as_tibble()`.
+#'
+#' @return A `tibble`.
+#'
+#' @noRd
+convert_dataframe_to_tibble <- function(dataframe, id_col = NULL, .name_repair = "check_unique") {
+    cols <- lapply(
+        as.list(dataframe),
+        convert_dataframe_column_to_tibble_column,
+        .name_repair = .name_repair
+    )
+
+    # Prepend row names unless dataframe already has a column with that name
+    if (!is.null(id_col) && !(id_col %in% names(cols))) {
+        rn <- rownames(dataframe)
+        if (is.null(rn)) rn <- as.character(seq_len(nrow(dataframe)))
+        cols <- c(setNames(list(rn), id_col), cols)
+    }
+
+    # Preserve row count when dataframe has 0 columns (e.g. an empty nested DataFrame)
+    if (length(cols) == 0L) return(new_tibble(list(), nrow = nrow(dataframe)))
+    as_tibble(cols, .name_repair = .name_repair)
 }
