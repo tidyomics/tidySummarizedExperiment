@@ -5,7 +5,7 @@
 \alias{mutate.SummarizedExperiment}
 \title{Create, modify, and delete columns}
 \usage{
-\method{mutate}{SummarizedExperiment}(.data, ...)
+\method{mutate}{SummarizedExperiment}(.data, ..., .by = NULL)
 }
 \arguments{
 \item{.data}{A data frame, data frame extension (e.g. a tibble), or a
@@ -23,6 +23,9 @@ if ungrouped).
 \item \code{NULL}, to remove the column.
 \item A data frame or tibble, to create multiple columns in the output.
 }}
+
+\item{.by}{<\code{\link[dplyr:dplyr_tidy_select]{tidy-select}}> Optionally, a selection of columns to
+group by for just this operation, functioning as an alternative to \code{\link[dplyr:group_by]{group_by()}}.}
 }
 \value{
 An object of the same type as \code{.data}. The output has the following

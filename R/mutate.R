@@ -132,7 +132,7 @@ analyze_query_scope_mutate <- function(se, ...) {
 #' data(pasilla)
 #' pasilla |> mutate(logcounts=log2(counts))
 #'
-#' @importFrom rlang enquos
+#' @importFrom rlang enquo enquos quo_is_null
 #' @importFrom dplyr mutate
 #' @references
 #' Hutchison, W.J., Keyes, T.J., The tidyomics Consortium. et al. The tidyomics ecosystem: enhancing omic data analyses. Nat Methods 21, 1166–1170 (2024). https://doi.org/10.1038/s41592-024-02299-2
@@ -140,21 +140,33 @@ analyze_query_scope_mutate <- function(se, ...) {
 #' Wickham, H., François, R., Henry, L., Müller, K., Vaughan, D. (2023). dplyr: A Grammar of Data Manipulation. R package version 2.1.4, https://CRAN.R-project.org/package=dplyr
 #' @importFrom purrr map
 #' @export
-mutate.SummarizedExperiment <- function(.data, ...) {
+mutate.SummarizedExperiment <- function(.data, ..., .by = NULL) {
 
-       # Check if query is composed (multiple expressions)
-    if (is_composed("mutate", ...)) return(decompose_tidy_operation("mutate", ...)(.data))
+        .by_quo <- enquo(.by)
+        has_by <- !quo_is_null(.by_quo)
+
+        # Check if query is composed (multiple expressions without .by)
+        if (!has_by && is_composed("mutate", ...)) {
+            return(decompose_tidy_operation("mutate", ...)(.data))
+        }
 
         # Check for scope and dispatch elegantly
         scope_report <- analyze_query_scope_mutate(.data, ...)
         scope <- scope_report$scope
+        by_scope <- if (has_by) .by_scope(.data, .by_quo) else NULL
 
         result <-
-        if(scope == "coldata_only") modify_samples(.data, "mutate", ...)
-        else if(scope == "rowdata_only") modify_features(.data, "mutate", ...)
-        else if(scope == "assay_only") mutate_assay(.data, ...)
-        else if(scope == "mixed") modify_se_plyxp(.data, "mutate", scope_report, ...)
-        else mutate_via_tibble(.data, ...)
+        if (!has_by && scope == "coldata_only") modify_samples(.data, "mutate", ...)
+        else if (!has_by && scope == "rowdata_only") modify_features(.data, "mutate", ...)
+        else if (!has_by && scope == "assay_only") mutate_assay(.data, ...)
+        else if (!has_by && scope == "mixed") modify_se_plyxp(.data, "mutate", scope_report, ...)
+        else if (has_by && scope == "coldata_only" && by_scope == "coldata_only") {
+            modify_samples(.data, "mutate", ..., .by = {{ .by }})
+        }
+        else if (has_by && scope == "rowdata_only" && by_scope == "rowdata_only") {
+            modify_features(.data, "mutate", ..., .by = {{ .by }})
+        }
+        else mutate_via_tibble(.data, ..., .by = {{ .by }})
 
         # Record latest mutate scope into metadata for testing/introspection
         meta <- S4Vectors::metadata(result)
@@ -187,14 +199,31 @@ mutate_assay <- function(.data, ...) {
     return(.data)
 }
 
-# Internal helper: perform mutate via tibble conversion and map back to SE
-mutate_via_tibble <- function(.data, ...) {
+#' Perform mutate via tibble conversion and map back to SummarizedExperiment
+#'
+#' @keywords internal
+#'
+#' @importFrom rlang enquo enquos quo_is_null quo_name
+#' @importFrom purrr map
+#'
+#' @param .data A SummarizedExperiment object
+#' @param ... Mutate expressions passed to `dplyr::mutate()`
+#' @param .by Optional tidyselect grouping columns
+#'
+#' @return A modified SummarizedExperiment object
+#'
+#' @noRd
+mutate_via_tibble <- function(.data, ..., .by = NULL) {
     # Check that we are not modifying a key column
     cols <- enquos(...) |> names()
+    .by_quo <- enquo(.by)
     
     # Deprecation of special column names
     .cols <- enquos(..., .ignore_empty="all") %>% 
         map(~ quo_name(.x)) %>% unlist()
+    if (!quo_is_null(.by_quo)) {
+        .cols <- c(.cols, quo_name(.by_quo))
+    }
     if (is_sample_feature_deprecated_used(.data, .cols)) {
         .data <- ping_old_special_column_into_metadata(.data)
     }
@@ -228,11 +257,12 @@ mutate_via_tibble <- function(.data, ...) {
     # If Ranges column not in query perform fast as_tibble
     skip_GRanges <-
         get_GRanges_colnames() %in% 
-        cols |>
-        not()
+        c(cols, .cols) |>
+        not() |>
+        all()
     
     return(.data |>
         as_tibble(skip_GRanges=skip_GRanges) |>
-        dplyr::mutate(...) |>
+        dplyr::mutate(..., .by = {{ .by }}) |>
         update_SE_from_tibble(.data))
 }
