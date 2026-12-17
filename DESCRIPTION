@@ -56,7 +56,10 @@ Suggests:
     plotly,
     rbibutils,
     prettydoc,
-    airway
+    airway,
+    IRanges,
+    GenomicRanges,
+    Matrix
 VignetteBuilder: 
     knitr
 RdMacros:

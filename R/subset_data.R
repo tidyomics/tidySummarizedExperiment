@@ -100,8 +100,8 @@ setGeneric("subset_sample_data", function(.data)
       colnames(colData(.data)) |>
         str_replace("^sample$", "sample.x")
     ) |>
-    # Convert to tibble
-    tibble::as_tibble(rownames = sample__$name) |>
+    # Convert to tibble directly without routing nested columns through as.data.frame()
+    convert_dataframe_to_tibble(id_col = sample__$name) |>
     # Restore the original colData names after conversion
     setNames(c(sample__$name, colnames(colData(.data))))
 }
@@ -149,7 +149,7 @@ setMethod("subset_sample_data",
 
   gene_info <-
     row_data_fixed |>
-    tibble::as_tibble(rownames = feature__$name)
+    convert_dataframe_to_tibble(id_col = feature__$name)
 
   if (!join_GRanges) {
     return(gene_info)

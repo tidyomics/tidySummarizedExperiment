@@ -3,6 +3,8 @@
 
 \section{Changes in version 1.23.5}{
 \itemize{
+    \item Sped up and fixed \code{as_tibble()}, \code{subset_sample_data()}, and \code{subset_feature_data()} for \code{SummarizedExperiment} objects with nested \code{DataFrame}, \code{SplitDataFrameList}, \code{List}, \code{GRanges}, \code{Rle}, or sparse matrix columns in \code{colData} or \code{rowData}, avoiding slow coercion through \code{S4Vectors::as.data.frame()}.
+    \item Added unit tests for nested \code{colData} and \code{rowData} types in \code{tests/testthat/test-tibble_methods.R}.
     \item Fixed infinite recursion when using \code{.by} in \code{mutate()} and \code{filter()} for \code{SummarizedExperiment}, adding \code{.by} as a formal argument while keeping pure \code{colData}/\code{rowData} \code{.by} queries on fast paths.
 }}
 
