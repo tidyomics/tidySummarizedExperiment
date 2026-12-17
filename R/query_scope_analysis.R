@@ -511,3 +511,65 @@ modify_samples <- function(.data, operation, ...) {
     return(.data)
   }
 }
+
+#' Determine whether a .by selection targets only colData or only rowData
+#'
+#' @keywords internal
+#'
+#' @importFrom methods .hasSlot is
+#' @importFrom SummarizedExperiment colData rowData
+#' @importFrom stats setNames
+#' @importFrom tibble as_tibble
+#' @importFrom tidyselect eval_select
+#'
+#' @param se A SummarizedExperiment object
+#' @param by_quo A quosure capturing the `.by` tidyselect expression
+#'
+#' @return Character scalar: `"coldata_only"`, `"rowdata_only"`, `"mixed"`, or `"unknown"`
+#'
+#' @noRd
+.by_scope <- function(se, by_quo) {
+  coldata_cols <- c(s_(se)$name, colnames(colData(se)))
+  rowdata_cols <- c(
+    f_(se)$name,
+    if (.hasSlot(se, "rowData") || .hasSlot(se, "elementMetadata")) {
+      colnames(rowData(se))
+    }
+  )
+  assay_cols <- assayNames(se)
+  granges_cols <- if (is(se, "RangedSummarizedExperiment")) get_GRanges_colnames()
+
+  # Resolve .by against a 0-row column-name tibble without materializing the SE.
+  # strict = FALSE skips unknown/deprecated names so they return "unknown" and
+  # fall through to the tibble path (where dplyr handles errors/deprecation).
+  all_cols <- setdiff(
+    unique(c(rowdata_cols, coldata_cols, assay_cols, granges_cols)),
+    c("", NA_character_)
+  )
+  dummy_tbl <- as_tibble(
+    setNames(
+      replicate(length(all_cols), logical(0), simplify = FALSE),
+      all_cols
+    )
+  )
+
+  selected <- names(eval_select(
+    by_quo,
+    data = dummy_tbl,
+    strict = FALSE,
+    allow_rename = FALSE
+  ))
+  if (length(selected) == 0L) return("unknown")
+
+  if (all(selected %in% coldata_cols) &&
+      !any(selected %in% c(rowdata_cols, assay_cols, granges_cols))) {
+    return("coldata_only")
+  }
+
+  if (all(selected %in% rowdata_cols) &&
+      !any(selected %in% c(coldata_cols, assay_cols, granges_cols))) {
+    return("rowdata_only")
+  }
+
+  "mixed"
+}

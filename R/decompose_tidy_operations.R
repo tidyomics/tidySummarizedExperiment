@@ -119,8 +119,8 @@ decompose_tidy_operation <- function(fx_name, ...) {
   
   for (i in seq_along(dots)) {
     name <- dot_names[i]
-    if (!is.null(name) && startsWith(name, ".")) {
-      # Additional argument (starts with .)
+    if (!is.null(name) && name %in% c(".preserve", ".groups", ".by")) {
+      # Additional dplyr argument
       additional_args[[name]] <- dots[[i]]
     } else {
       # Main expression to decompose
