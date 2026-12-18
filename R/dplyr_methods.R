@@ -343,8 +343,7 @@ rowwise.SummarizedExperiment <- function(data, ...) {
 
 #' @name slice
 #' @rdname slice
-#' @aliases slice_head slice_tail 
-#'   slice_sample slice_min slice_max
+#' @aliases slice_head slice_tail slice_sample slice_min slice_max
 #' @inherit dplyr::slice
 #' @family single table verbs
 #' 
